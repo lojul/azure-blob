@@ -1,0 +1,402 @@
+{
+  "name": "JD Processor",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "upload-jd",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": false
+        }
+      },
+      "id": "webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "upload-jd"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Detect input type: PDF file or text\nconst binaryData = $input.item.binary;\nconst body = $input.item.json.body || $input.item.json;\n\nlet inputType = 'unknown';\nlet textContent = null;\nlet base64Data = null;\nlet fileName = null;\nlet mimeType = null;\n\n// Check for PDF upload\nif (binaryData && binaryData.data) {\n  const fileData = binaryData.data;\n  base64Data = fileData.data;\n  fileName = fileData.fileName || 'job_description.pdf';\n  mimeType = fileData.mimeType || 'application/pdf';\n  inputType = 'pdf';\n}\n// Check for text input\nelse if (body.text || body.jd_text) {\n  textContent = body.text || body.jd_text;\n  fileName = body.file_name || 'text_input';\n  inputType = 'text';\n}\nelse {\n  throw new Error('No input provided. Please upload a PDF file or provide text content.');\n}\n\nreturn {\n  json: {\n    inputType: inputType,\n    textContent: textContent,\n    base64Data: base64Data,\n    fileName: fileName,\n    mimeType: mimeType\n  }\n};"
+      },
+      "id": "check-input-type",
+      "name": "Check Input Type",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "pdf-check",
+              "leftValue": "={{ $json.inputType }}",
+              "rightValue": "pdf",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-pdf",
+      "name": "IF PDF",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [440, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  \"model\": \"mistralai/pixtral-12b\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": [\n        {\n          \"type\": \"text\",\n          \"text\": \"Extract all text from this job description document. Return the complete text content as-is, preserving the structure.\"\n        },\n        {\n          \"type\": \"image_url\",\n          \"image_url\": {\n            \"url\": \"data:\" + $json.mimeType + \";base64,\" + $json.base64Data\n          }\n        }\n      ]\n    }\n  ]\n}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "mistral-ocr",
+      "name": "Mistral Vision OCR",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, -100],
+      "credentials": {
+        "openRouterApi": {
+          "id": "sWRgcjGyHYS3ZUuR",
+          "name": "OpenRouter - resume processing"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract text from Mistral OCR response\nconst ocrText = $json.choices[0].message.content;\nconst inputInfo = $('Check Input Type').item.json;\n\nreturn {\n  json: {\n    rawText: ocrText,\n    fileName: inputInfo.fileName,\n    inputType: 'pdf'\n  }\n};"
+      },
+      "id": "extract-ocr-text",
+      "name": "Extract OCR Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, -100]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pass through text content directly\nreturn {\n  json: {\n    rawText: $json.textContent,\n    fileName: $json.fileName,\n    inputType: 'text'\n  }\n};"
+      },
+      "id": "extract-text-direct",
+      "name": "Extract Text Direct",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 100]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "id": "merge",
+      "name": "Merge Paths",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [1100, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare the LLM extraction prompt\nconst rawText = $json.rawText;\nconst fileName = $json.fileName;\n\nconst extractionPrompt = `Extract structured information from this job description. Return ONLY valid JSON with no markdown formatting or explanation.\n\n{\n  \"job_title\": \"string\",\n  \"company\": \"string or null\",\n  \"department\": \"string or null\",\n  \"location\": \"string or null\",\n  \"employment_type\": \"full-time|part-time|contract|internship|null\",\n  \"experience_years_min\": number or null,\n  \"experience_years_max\": number or null,\n  \"education_level\": \"high-school|associate|bachelor|master|phd|null\",\n  \"salary_min\": number or null,\n  \"salary_max\": number or null,\n  \"required_skills\": [\"skill1\", \"skill2\"],\n  \"preferred_skills\": [\"skill1\", \"skill2\"],\n  \"responsibilities\": [\"duty1\", \"duty2\"],\n  \"requirements\": [\"req1\", \"req2\"],\n  \"summary\": \"1-2 sentence role summary\"\n}\n\nJob Description:\n${rawText}`;\n\nreturn {\n  json: {\n    rawText: rawText,\n    fileName: fileName,\n    extractionPrompt: extractionPrompt\n  }\n};"
+      },
+      "id": "prepare-llm",
+      "name": "Prepare LLM Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1320, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  \"model\": \"mistralai/mistral-small-3.1-24b-instruct\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": $json.extractionPrompt\n    }\n  ],\n  \"response_format\": { \"type\": \"json_object\" }\n}) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "llm-extract",
+      "name": "LLM Extract",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1540, 0],
+      "credentials": {
+        "openRouterApi": {
+          "id": "sWRgcjGyHYS3ZUuR",
+          "name": "OpenRouter - resume processing"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse the LLM response\nlet response = $json.choices[0].message.content;\nconst prevData = $('Prepare LLM Request').item.json;\n\n// Clean up response - remove markdown code blocks if present\nresponse = response.replace(/```json\\n?/g, '').replace(/```\\n?/g, '').trim();\n\nlet jdData;\ntry {\n  jdData = JSON.parse(response);\n} catch (e) {\n  // If JSON parsing fails, try to extract JSON from the response\n  const jsonMatch = response.match(/\\{[\\s\\S]*\\}/);\n  if (jsonMatch) {\n    jdData = JSON.parse(jsonMatch[0]);\n  } else {\n    throw new Error('Failed to parse JD data: ' + e.message);\n  }\n}\n\n// Create text for embedding\nconst embeddingParts = [];\n\nif (jdData.job_title) {\n  embeddingParts.push('Job Title: ' + jdData.job_title);\n}\n\nif (jdData.company) {\n  embeddingParts.push('Company: ' + jdData.company);\n}\n\nif (jdData.summary) {\n  embeddingParts.push(jdData.summary);\n}\n\nif (jdData.required_skills && jdData.required_skills.length > 0) {\n  embeddingParts.push('Required Skills: ' + jdData.required_skills.join(', '));\n}\n\nif (jdData.preferred_skills && jdData.preferred_skills.length > 0) {\n  embeddingParts.push('Preferred Skills: ' + jdData.preferred_skills.join(', '));\n}\n\nif (jdData.responsibilities && jdData.responsibilities.length > 0) {\n  embeddingParts.push('Responsibilities: ' + jdData.responsibilities.join('. '));\n}\n\nif (jdData.requirements && jdData.requirements.length > 0) {\n  embeddingParts.push('Requirements: ' + jdData.requirements.join('. '));\n}\n\nconst embeddingText = embeddingParts.join('\\n\\n');\n\nreturn {\n  json: {\n    ...jdData,\n    fileName: prevData.fileName,\n    rawText: prevData.rawText,\n    embeddingText: embeddingText\n  }\n};"
+      },
+      "id": "parse-json",
+      "name": "Parse JSON Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1760, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/embeddings",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  \"model\": \"openai/text-embedding-3-small\",\n  \"input\": $json.embeddingText\n}) }}",
+        "options": {}
+      },
+      "id": "generate-embedding",
+      "name": "Generate Embedding",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1980, 0],
+      "credentials": {
+        "openRouterApi": {
+          "id": "sWRgcjGyHYS3ZUuR",
+          "name": "OpenRouter - resume processing"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare the final payload for Supabase\nconst jdData = $('Parse JSON Response').item.json;\nconst embedding = $json.data[0].embedding;\n\nreturn {\n  json: {\n    file_name: jdData.fileName || null,\n    job_title: jdData.job_title || null,\n    company: jdData.company || null,\n    department: jdData.department || null,\n    location: jdData.location || null,\n    employment_type: jdData.employment_type || null,\n    experience_years_min: jdData.experience_years_min || null,\n    experience_years_max: jdData.experience_years_max || null,\n    education_level: jdData.education_level || null,\n    salary_min: jdData.salary_min || null,\n    salary_max: jdData.salary_max || null,\n    required_skills: jdData.required_skills || [],\n    preferred_skills: jdData.preferred_skills || [],\n    responsibilities: jdData.responsibilities || [],\n    requirements: jdData.requirements || [],\n    summary: jdData.summary || null,\n    raw_text: jdData.rawText,\n    embedding: embedding,\n    status: 'active'\n  }\n};"
+      },
+      "id": "prepare-payload",
+      "name": "Prepare Supabase Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2200, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://iraxwnmuooryqfcxtzay.supabase.co/rest/v1/job_descriptions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "store-supabase",
+      "name": "Store to Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2420, 0],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "0donz9V8gDzKbHWJ",
+          "name": "Supabase Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({\n  success: true,\n  message: 'Job description processed and stored successfully',\n  jd_id: $json[0]?.id || $json.id,\n  job_title: $json[0]?.job_title || $json.job_title,\n  company: $json[0]?.company || $json.company,\n  required_skills: $json[0]?.required_skills || $json.required_skills\n}) }}",
+        "options": {}
+      },
+      "id": "respond-success",
+      "name": "Respond Success",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2640, 0]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check Input Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Input Type": {
+      "main": [
+        [
+          {
+            "node": "IF PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF PDF": {
+      "main": [
+        [
+          {
+            "node": "Mistral Vision OCR",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract Text Direct",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mistral Vision OCR": {
+      "main": [
+        [
+          {
+            "node": "Extract OCR Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract OCR Text": {
+      "main": [
+        [
+          {
+            "node": "Merge Paths",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Text Direct": {
+      "main": [
+        [
+          {
+            "node": "Merge Paths",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Paths": {
+      "main": [
+        [
+          {
+            "node": "Prepare LLM Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare LLM Request": {
+      "main": [
+        [
+          {
+            "node": "LLM Extract",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM Extract": {
+      "main": [
+        [
+          {
+            "node": "Parse JSON Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse JSON Response": {
+      "main": [
+        [
+          {
+            "node": "Generate Embedding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Embedding": {
+      "main": [
+        [
+          {
+            "node": "Prepare Supabase Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Supabase Payload": {
+      "main": [
+        [
+          {
+            "node": "Store to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store to Supabase": {
+      "main": [
+        [
+          {
+            "node": "Respond Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "versionId": "1"
+}

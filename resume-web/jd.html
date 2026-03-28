@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Description Matching</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            color: #fff;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            color: #888;
+            font-size: 1rem;
+        }
+
+        .nav-links {
+            margin-top: 12px;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .nav-links a {
+            color: #4a9eff;
+            text-decoration: none;
+            font-size: 0.9rem;
+        }
+
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+
+        .mode-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        .mode-label {
+            font-size: 0.9rem;
+            color: #888;
+        }
+
+        .mode-label.active {
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 26px;
+            background: #ffc107;
+            border-radius: 13px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .toggle-switch.live {
+            background: #28a745;
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 20px;
+            height: 20px;
+            background: #fff;
+            border-radius: 50%;
+            transition: transform 0.3s;
+        }
+
+        .toggle-switch.live::after {
+            transform: translateX(24px);
+        }
+
+        .mode-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-left: 10px;
+        }
+
+        .mode-badge.test {
+            background: rgba(255, 193, 7, 0.2);
+            color: #ffc107;
+        }
+
+        .mode-badge.live {
+            background: rgba(40, 167, 69, 0.2);
+            color: #28a745;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            margin-bottom: 25px;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            background: none;
+            border: none;
+            color: #888;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+        }
+
+        .tab:hover {
+            color: #fff;
+        }
+
+        .tab.active {
+            color: #4a9eff;
+        }
+
+        .tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: #4a9eff;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Upload Tab */
+        .upload-section {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 16px;
+            padding: 30px;
+        }
+
+        .input-type-toggle {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .input-type-btn {
+            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #aaa;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .input-type-btn:hover {
+            background: rgba(74, 158, 255, 0.1);
+            border-color: rgba(74, 158, 255, 0.3);
+        }
+
+        .input-type-btn.active {
+            background: rgba(74, 158, 255, 0.2);
+            border-color: #4a9eff;
+            color: #4a9eff;
+        }
+
+        .upload-area {
+            background: rgba(255, 255, 255, 0.03);
+            border: 2px dashed #444;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        .upload-area:hover, .upload-area.dragover {
+            border-color: #4a9eff;
+            background: rgba(74, 158, 255, 0.1);
+        }
+
+        .upload-area.hidden {
+            display: none;
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        .upload-text {
+            font-size: 1.1rem;
+            color: #aaa;
+            margin-bottom: 8px;
+        }
+
+        .upload-hint {
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .text-input-area {
+            display: none;
+        }
+
+        .text-input-area.active {
+            display: block;
+        }
+
+        .text-input-area textarea {
+            width: 100%;
+            min-height: 250px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid #333;
+            border-radius: 12px;
+            color: #fff;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            resize: vertical;
+            outline: none;
+        }
+
+        .text-input-area textarea:focus {
+            border-color: #4a9eff;
+        }
+
+        .text-input-area textarea::placeholder {
+            color: #666;
+        }
+
+        .file-info {
+            background: rgba(74, 158, 255, 0.1);
+            border: 1px solid #4a9eff;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 20px;
+            display: none;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .file-info.show {
+            display: flex;
+        }
+
+        .file-icon {
+            font-size: 32px;
+        }
+
+        .file-details {
+            flex: 1;
+        }
+
+        .file-name {
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 2px;
+        }
+
+        .file-size {
+            font-size: 0.85rem;
+            color: #888;
+        }
+
+        .remove-file {
+            background: none;
+            border: none;
+            color: #ff6b6b;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 5px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #4a9eff 0%, #3a7bd5 100%);
+            color: white;
+            border: none;
+            padding: 14px 32px;
+            font-size: 1rem;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(74, 158, 255, 0.3);
+        }
+
+        .btn:disabled {
+            background: #444;
+            cursor: not-allowed;
+        }
+
+        .btn.secondary {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .btn.secondary:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.15);
+            box-shadow: none;
+            transform: none;
+        }
+
+        /* Status */
+        .status {
+            margin-top: 25px;
+            padding: 20px;
+            border-radius: 12px;
+            display: none;
+        }
+
+        .status.show {
+            display: block;
+        }
+
+        .status.processing {
+            background: rgba(255, 193, 7, 0.1);
+            border: 1px solid #ffc107;
+        }
+
+        .status.success {
+            background: rgba(40, 167, 69, 0.1);
+            border: 1px solid #28a745;
+        }
+
+        .status.error {
+            background: rgba(220, 53, 69, 0.1);
+            border: 1px solid #dc3545;
+        }
+
+        .status-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .status-icon {
+            font-size: 20px;
+        }
+
+        .status-title {
+            font-weight: 600;
+            font-size: 1rem;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 193, 7, 0.3);
+            border-radius: 50%;
+            border-top-color: #ffc107;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* JD List Tab */
+        .jd-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .jd-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .jd-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(74, 158, 255, 0.3);
+        }
+
+        .jd-card.selected {
+            border-color: #4a9eff;
+            background: rgba(74, 158, 255, 0.1);
+        }
+
+        .jd-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+
+        .jd-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .jd-status {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .jd-status.active {
+            background: rgba(40, 167, 69, 0.2);
+            color: #28a745;
+        }
+
+        .jd-status.closed {
+            background: rgba(108, 117, 125, 0.2);
+            color: #6c757d;
+        }
+
+        .jd-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            color: #888;
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+        }
+
+        .jd-skills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .skill-tag {
+            background: rgba(74, 158, 255, 0.15);
+            color: #4a9eff;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #888;
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+
+        /* Match Tab */
+        .match-section {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 16px;
+            padding: 25px;
+        }
+
+        .selected-jd {
+            background: rgba(74, 158, 255, 0.1);
+            border: 1px solid #4a9eff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .selected-jd-label {
+            font-size: 0.85rem;
+            color: #888;
+            margin-bottom: 8px;
+        }
+
+        .selected-jd-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .candidate-results {
+            margin-top: 25px;
+        }
+
+        .candidate-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+
+        .candidate-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .candidate-name {
+            font-weight: 600;
+            color: #fff;
+            font-size: 1.1rem;
+        }
+
+        .match-score {
+            padding: 6px 14px;
+            border-radius: 16px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .match-score.high {
+            background: rgba(40, 167, 69, 0.2);
+            color: #28a745;
+        }
+
+        .match-score.medium {
+            background: rgba(255, 193, 7, 0.2);
+            color: #ffc107;
+        }
+
+        .match-score.low {
+            background: rgba(220, 53, 69, 0.2);
+            color: #dc3545;
+        }
+
+        .candidate-info {
+            color: #aaa;
+            font-size: 0.9rem;
+            margin-bottom: 12px;
+        }
+
+        .candidate-scores {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+            font-size: 0.85rem;
+        }
+
+        .score-item {
+            color: #888;
+        }
+
+        .score-item span {
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .candidate-analysis {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+
+        .analysis-section {
+            margin-bottom: 10px;
+        }
+
+        .analysis-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .analysis-label {
+            font-size: 0.8rem;
+            color: #888;
+            margin-bottom: 4px;
+        }
+
+        .analysis-content {
+            font-size: 0.9rem;
+        }
+
+        .strengths {
+            color: #28a745;
+        }
+
+        .gaps {
+            color: #ffc107;
+        }
+
+        .result-data {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .result-field {
+            margin-bottom: 10px;
+        }
+
+        .result-label {
+            color: #4a9eff;
+            font-weight: 600;
+            font-size: 0.85rem;
+            margin-bottom: 4px;
+        }
+
+        .result-value {
+            color: #e0e0e0;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Password Protection Modal -->
+    <div id="passwordModal" style="display: flex; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.95); z-index: 1000; align-items: center; justify-content: center;">
+        <div style="background: rgba(255,255,255,0.05); padding: 40px; border-radius: 16px; text-align: center; max-width: 400px;">
+            <h2 style="color: #fff; margin-bottom: 20px;">Access Required</h2>
+            <input type="password" id="accessPassword" placeholder="Enter password"
+                   style="width: 100%; padding: 14px; border: 1px solid #333; border-radius: 8px; background: rgba(255,255,255,0.05); color: #fff; font-size: 1rem; margin-bottom: 15px;"
+                   onkeypress="if(event.key==='Enter')checkPassword()">
+            <button onclick="checkPassword()"
+                    style="width: 100%; padding: 14px; background: linear-gradient(135deg, #4a9eff 0%, #3a7bd5 100%); color: white; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;">
+                Enter
+            </button>
+            <p id="passwordError" style="color: #ff6b6b; margin-top: 15px; display: none;">Incorrect password</p>
+        </div>
+    </div>
+    <script>
+        // Simple password protection - change this password!
+        const APP_PASSWORD_HASH = '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918'; // "admin" hashed
+
+        async function hashPassword(password) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(password);
+            const hash = await crypto.subtle.digest('SHA-256', data);
+            return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        async function checkPassword() {
+            const password = document.getElementById('accessPassword').value;
+            const hash = await hashPassword(password);
+            if (hash === APP_PASSWORD_HASH) {
+                document.getElementById('passwordModal').style.display = 'none';
+                sessionStorage.setItem('jd_authenticated', 'true');
+            } else {
+                document.getElementById('passwordError').style.display = 'block';
+            }
+        }
+
+        // Check if already authenticated this session
+        if (sessionStorage.getItem('jd_authenticated') === 'true') {
+            document.getElementById('passwordModal').style.display = 'none';
+        }
+    </script>
+
+    <div class="container">
+        <header>
+            <h1>Job Description Matching <span class="mode-badge test" id="modeBadge">Test</span></h1>
+            <p class="subtitle">Upload job descriptions and find matching candidates</p>
+            <div class="nav-links">
+                <a href="index.html">Upload Resumes</a>
+                <a href="search.html">Search Candidates</a>
+            </div>
+            <div class="mode-toggle">
+                <span class="mode-label active" id="testLabel">Test Mode</span>
+                <div class="toggle-switch" id="modeToggle"></div>
+                <span class="mode-label" id="liveLabel">Live Mode</span>
+            </div>
+        </header>
+
+        <div class="tabs">
+            <button class="tab active" data-tab="upload">Upload JD</button>
+            <button class="tab" data-tab="list">View JDs</button>
+            <button class="tab" data-tab="match">Match Candidates</button>
+        </div>
+
+        <!-- Upload Tab -->
+        <div class="tab-content active" id="tab-upload">
+            <div class="upload-section">
+                <div class="input-type-toggle">
+                    <button class="input-type-btn active" data-type="text">Paste Text</button>
+                    <button class="input-type-btn" data-type="pdf">Upload PDF</button>
+                </div>
+
+                <div class="text-input-area active" id="textInputArea">
+                    <textarea id="jdText" placeholder="Paste your job description here...
+
+Example:
+Senior Software Engineer - ABC Company
+
+We are looking for a Senior Software Engineer with 5+ years of experience in Python and cloud technologies. The ideal candidate will have experience with AWS, Docker, and microservices architecture.
+
+Requirements:
+- Bachelor's degree in Computer Science
+- 5+ years of software development experience
+- Strong Python programming skills
+- Experience with AWS (EC2, S3, Lambda)
+- Knowledge of Docker and Kubernetes"></textarea>
+                </div>
+
+                <div class="upload-area hidden" id="uploadArea">
+                    <div class="upload-icon">📄</div>
+                    <div class="upload-text">Drop your JD PDF here or click to browse</div>
+                    <div class="upload-hint">Supports PDF files up to 10MB</div>
+                </div>
+
+                <input type="file" id="fileInput" accept=".pdf,application/pdf">
+
+                <div class="file-info" id="fileInfo">
+                    <div class="file-icon">📄</div>
+                    <div class="file-details">
+                        <div class="file-name" id="fileName"></div>
+                        <div class="file-size" id="fileSize"></div>
+                    </div>
+                    <button class="remove-file" id="removeFile">x</button>
+                </div>
+
+                <button class="btn" id="uploadBtn">Process Job Description</button>
+
+                <div class="status" id="uploadStatus">
+                    <div class="status-header">
+                        <span class="status-icon" id="uploadStatusIcon"></span>
+                        <span class="status-title" id="uploadStatusTitle"></span>
+                    </div>
+                    <div class="status-content" id="uploadStatusContent"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- List Tab -->
+        <div class="tab-content" id="tab-list">
+            <div class="jd-list" id="jdList">
+                <div class="empty-state" id="emptyState">
+                    <div class="empty-state-icon">📋</div>
+                    <p>No job descriptions yet.</p>
+                    <p style="margin-top: 8px; font-size: 0.9rem;">Upload your first JD to get started!</p>
+                </div>
+            </div>
+            <button class="btn secondary" id="refreshListBtn" style="margin-top: 20px;">Refresh List</button>
+        </div>
+
+        <!-- Match Tab -->
+        <div class="tab-content" id="tab-match">
+            <div class="match-section">
+                <div class="selected-jd" id="selectedJd" style="display: none;">
+                    <div class="selected-jd-label">Selected Job Description</div>
+                    <div class="selected-jd-title" id="selectedJdTitle"></div>
+                    <div class="jd-meta" style="margin-top: 8px;">
+                        <span id="selectedJdCompany"></span>
+                        <span id="selectedJdLocation"></span>
+                    </div>
+                </div>
+
+                <div id="noJdSelected" style="text-align: center; padding: 40px; color: #888;">
+                    <p>No job description selected.</p>
+                    <p style="margin-top: 8px; font-size: 0.9rem;">Go to "View JDs" tab and click on a job description to select it.</p>
+                </div>
+
+                <button class="btn" id="matchBtn" disabled>Find Matching Candidates</button>
+
+                <div class="status" id="matchStatus">
+                    <div class="status-header">
+                        <span class="status-icon" id="matchStatusIcon"></span>
+                        <span class="status-title" id="matchStatusTitle"></span>
+                    </div>
+                    <div class="status-content" id="matchStatusContent"></div>
+                </div>
+
+                <div class="candidate-results" id="candidateResults"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const WEBHOOK_BASE = 'https://c21net.app.n8n.cloud';
+        const SUPABASE_URL = 'https://iraxwnmuooryqfcxtzay.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlyYXh3bm11b29yeXFmY3h0emF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ0Njg5MDMsImV4cCI6MjA5MDA0NDkwM30.lE-AZ_joTy5OTLKCdZ7rsEKRkPU8MxURvpbeJlKU_xU';
+
+        // Mode management
+        let isLiveMode = localStorage.getItem('jdMatchMode') === 'live';
+        let selectedFile = null;
+        let selectedJdId = null;
+        let selectedJdData = null;
+        let inputType = 'text';
+
+        function getWebhookUrl(endpoint) {
+            const mode = isLiveMode ? 'webhook' : 'webhook-test';
+            return `${WEBHOOK_BASE}/${mode}/${endpoint}`;
+        }
+
+        // DOM elements
+        const modeToggle = document.getElementById('modeToggle');
+        const modeBadge = document.getElementById('modeBadge');
+        const testLabel = document.getElementById('testLabel');
+        const liveLabel = document.getElementById('liveLabel');
+
+        function updateModeUI() {
+            if (isLiveMode) {
+                modeToggle.classList.add('live');
+                modeBadge.textContent = 'Live';
+                modeBadge.className = 'mode-badge live';
+                testLabel.classList.remove('active');
+                liveLabel.classList.add('active');
+            } else {
+                modeToggle.classList.remove('live');
+                modeBadge.textContent = 'Test';
+                modeBadge.className = 'mode-badge test';
+                testLabel.classList.add('active');
+                liveLabel.classList.remove('active');
+            }
+        }
+
+        modeToggle.addEventListener('click', () => {
+            isLiveMode = !isLiveMode;
+            localStorage.setItem('jdMatchMode', isLiveMode ? 'live' : 'test');
+            updateModeUI();
+        });
+
+        updateModeUI();
+
+        // Tab management
+        const tabs = document.querySelectorAll('.tab');
+        const tabContents = document.querySelectorAll('.tab-content');
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                const tabId = tab.dataset.tab;
+                tabs.forEach(t => t.classList.remove('active'));
+                tabContents.forEach(c => c.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById(`tab-${tabId}`).classList.add('active');
+
+                if (tabId === 'list') {
+                    loadJdList();
+                }
+            });
+        });
+
+        // Input type toggle
+        const inputTypeBtns = document.querySelectorAll('.input-type-btn');
+        const textInputArea = document.getElementById('textInputArea');
+        const uploadArea = document.getElementById('uploadArea');
+
+        inputTypeBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                inputType = btn.dataset.type;
+                inputTypeBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+
+                if (inputType === 'text') {
+                    textInputArea.classList.add('active');
+                    uploadArea.classList.add('hidden');
+                } else {
+                    textInputArea.classList.remove('active');
+                    uploadArea.classList.remove('hidden');
+                }
+            });
+        });
+
+        // File upload handling
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const fileSize = document.getElementById('fileSize');
+        const removeFile = document.getElementById('removeFile');
+        const uploadBtn = document.getElementById('uploadBtn');
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            if (e.dataTransfer.files.length > 0) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        removeFile.addEventListener('click', () => {
+            selectedFile = null;
+            fileInput.value = '';
+            fileInfo.classList.remove('show');
+        });
+
+        function handleFile(file) {
+            if (file.type !== 'application/pdf') {
+                showUploadStatus('error', 'Invalid File', 'Please upload a PDF file.');
+                return;
+            }
+
+            if (file.size > 10 * 1024 * 1024) {
+                showUploadStatus('error', 'File Too Large', 'Maximum file size is 10MB.');
+                return;
+            }
+
+            selectedFile = file;
+            fileName.textContent = file.name;
+            fileSize.textContent = formatFileSize(file.size);
+            fileInfo.classList.add('show');
+            hideStatus('uploadStatus');
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        // Upload JD
+        uploadBtn.addEventListener('click', async () => {
+            const jdText = document.getElementById('jdText').value.trim();
+
+            if (inputType === 'text' && !jdText) {
+                showUploadStatus('error', 'No Content', 'Please paste a job description.');
+                return;
+            }
+
+            if (inputType === 'pdf' && !selectedFile) {
+                showUploadStatus('error', 'No File', 'Please upload a PDF file.');
+                return;
+            }
+
+            uploadBtn.disabled = true;
+            showUploadStatus('processing', 'Processing...', '<div class="spinner"></div> Extracting information. This may take 30-60 seconds.');
+
+            try {
+                let response;
+
+                if (inputType === 'text') {
+                    response = await fetch(getWebhookUrl('upload-jd'), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text: jdText })
+                    });
+                } else {
+                    const formData = new FormData();
+                    formData.append('data', selectedFile);
+                    response = await fetch(getWebhookUrl('upload-jd'), {
+                        method: 'POST',
+                        body: formData
+                    });
+                }
+
+                if (!response.ok) {
+                    throw new Error(`Server error: ${response.status}`);
+                }
+
+                const result = await response.json();
+                const html = formatJdResult(result);
+                showUploadStatus('success', 'JD Processed Successfully', html);
+
+                // Clear inputs
+                document.getElementById('jdText').value = '';
+                selectedFile = null;
+                fileInput.value = '';
+                fileInfo.classList.remove('show');
+
+            } catch (error) {
+                console.error('Error:', error);
+                showUploadStatus('error', 'Processing Failed', `<p style="color: #ff6b6b;">${error.message}</p>`);
+            } finally {
+                uploadBtn.disabled = false;
+            }
+        });
+
+        function formatJdResult(data) {
+            let html = '<div class="result-data">';
+
+            if (data.jd_id || data.id) {
+                html += `<div class="result-field"><div class="result-label">JD ID</div><div class="result-value">${escapeHtml(data.jd_id || data.id)}</div></div>`;
+            }
+            if (data.job_title) {
+                html += `<div class="result-field"><div class="result-label">Job Title</div><div class="result-value">${escapeHtml(data.job_title)}</div></div>`;
+            }
+            if (data.company) {
+                html += `<div class="result-field"><div class="result-label">Company</div><div class="result-value">${escapeHtml(data.company)}</div></div>`;
+            }
+            if (data.required_skills && data.required_skills.length > 0) {
+                const skills = Array.isArray(data.required_skills) ? data.required_skills : [];
+                html += `<div class="result-field"><div class="result-label">Required Skills</div><div class="result-value">${skills.map(s => escapeHtml(s)).join(', ')}</div></div>`;
+            }
+
+            html += '</div>';
+            return html;
+        }
+
+        function showUploadStatus(type, title, content) {
+            const status = document.getElementById('uploadStatus');
+            const icon = document.getElementById('uploadStatusIcon');
+            const titleEl = document.getElementById('uploadStatusTitle');
+            const contentEl = document.getElementById('uploadStatusContent');
+
+            status.className = 'status show ' + type;
+            icon.innerHTML = type === 'success' ? '✅' : type === 'error' ? '❌' : '';
+            titleEl.textContent = title;
+            contentEl.innerHTML = content;
+        }
+
+        function hideStatus(statusId) {
+            document.getElementById(statusId).classList.remove('show');
+        }
+
+        // Load JD List
+        async function loadJdList() {
+            const jdList = document.getElementById('jdList');
+            const emptyState = document.getElementById('emptyState');
+
+            jdList.innerHTML = '<div style="text-align: center; padding: 40px;"><div class="spinner"></div></div>';
+
+            try {
+                const response = await fetch(`${SUPABASE_URL}/rest/v1/job_descriptions?select=id,job_title,company,location,required_skills,status,created_at&order=created_at.desc`, {
+                    headers: {
+                        'apikey': SUPABASE_ANON_KEY,
+                        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to fetch job descriptions');
+                }
+
+                const jds = await response.json();
+
+                if (!jds || jds.length === 0) {
+                    jdList.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📋</div>
+                            <p>No job descriptions yet.</p>
+                            <p style="margin-top: 8px; font-size: 0.9rem;">Upload your first JD to get started!</p>
+                        </div>`;
+                    return;
+                }
+
+                jdList.innerHTML = jds.map(jd => `
+                    <div class="jd-card ${selectedJdId === jd.id ? 'selected' : ''}" data-id="${jd.id}" onclick="selectJd('${jd.id}', this)">
+                        <div class="jd-header">
+                            <span class="jd-title">${escapeHtml(jd.job_title || 'Untitled Position')}</span>
+                            <span class="jd-status ${jd.status || 'active'}">${jd.status || 'Active'}</span>
+                        </div>
+                        <div class="jd-meta">
+                            ${jd.company ? `<span>🏢 ${escapeHtml(jd.company)}</span>` : ''}
+                            ${jd.location ? `<span>📍 ${escapeHtml(jd.location)}</span>` : ''}
+                            <span>📅 ${new Date(jd.created_at).toLocaleDateString()}</span>
+                        </div>
+                        ${jd.required_skills && jd.required_skills.length > 0 ? `
+                            <div class="jd-skills">
+                                ${jd.required_skills.slice(0, 4).map(s => `<span class="skill-tag">${escapeHtml(s)}</span>`).join('')}
+                                ${jd.required_skills.length > 4 ? `<span class="skill-tag">+${jd.required_skills.length - 4} more</span>` : ''}
+                            </div>
+                        ` : ''}
+                    </div>
+                `).join('');
+
+            } catch (error) {
+                console.error('Error loading JDs:', error);
+                jdList.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">❌</div>
+                        <p>Failed to load job descriptions.</p>
+                        <p style="margin-top: 8px; font-size: 0.9rem;">${error.message}</p>
+                    </div>`;
+            }
+        }
+
+        document.getElementById('refreshListBtn').addEventListener('click', loadJdList);
+
+        // Select JD
+        window.selectJd = function(id, element) {
+            // Update UI
+            document.querySelectorAll('.jd-card').forEach(c => c.classList.remove('selected'));
+            element.classList.add('selected');
+
+            // Get JD data from the card
+            const title = element.querySelector('.jd-title').textContent;
+            const metaSpans = element.querySelectorAll('.jd-meta span');
+            let company = '', location = '';
+            metaSpans.forEach(span => {
+                const text = span.textContent;
+                if (text.includes('🏢')) company = text.replace('🏢 ', '');
+                if (text.includes('📍')) location = text.replace('📍 ', '');
+            });
+
+            selectedJdId = id;
+            selectedJdData = { id, job_title: title, company, location };
+
+            // Update match tab
+            document.getElementById('selectedJd').style.display = 'block';
+            document.getElementById('noJdSelected').style.display = 'none';
+            document.getElementById('selectedJdTitle').textContent = title;
+            document.getElementById('selectedJdCompany').textContent = company ? `🏢 ${company}` : '';
+            document.getElementById('selectedJdLocation').textContent = location ? `📍 ${location}` : '';
+            document.getElementById('matchBtn').disabled = false;
+
+            // Clear previous results
+            document.getElementById('candidateResults').innerHTML = '';
+            hideStatus('matchStatus');
+        };
+
+        // Match candidates
+        document.getElementById('matchBtn').addEventListener('click', async () => {
+            if (!selectedJdId) return;
+
+            const matchBtn = document.getElementById('matchBtn');
+            matchBtn.disabled = true;
+
+            showMatchStatus('processing', 'Finding Candidates...', '<div class="spinner"></div> Searching and scoring candidates. This may take 30-60 seconds.');
+
+            try {
+                const response = await fetch(getWebhookUrl('match-candidates'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ jd_id: selectedJdId })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Server error: ${response.status}`);
+                }
+
+                const result = await response.json();
+                displayCandidateResults(result);
+                hideStatus('matchStatus');
+
+            } catch (error) {
+                console.error('Error:', error);
+                showMatchStatus('error', 'Matching Failed', `<p style="color: #ff6b6b;">${error.message}</p>`);
+            } finally {
+                matchBtn.disabled = false;
+            }
+        });
+
+        function showMatchStatus(type, title, content) {
+            const status = document.getElementById('matchStatus');
+            const icon = document.getElementById('matchStatusIcon');
+            const titleEl = document.getElementById('matchStatusTitle');
+            const contentEl = document.getElementById('matchStatusContent');
+
+            status.className = 'status show ' + type;
+            icon.innerHTML = type === 'success' ? '✅' : type === 'error' ? '❌' : '';
+            titleEl.textContent = title;
+            contentEl.innerHTML = content;
+        }
+
+        function displayCandidateResults(result) {
+            const container = document.getElementById('candidateResults');
+            const candidates = result.candidates || [];
+
+            if (candidates.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state" style="padding: 40px;">
+                        <div class="empty-state-icon">🔍</div>
+                        <p>No matching candidates found.</p>
+                        <p style="margin-top: 8px; font-size: 0.9rem;">Try uploading more resumes or adjusting the job description.</p>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = `
+                <h3 style="margin-bottom: 15px; color: #fff;">Found ${candidates.length} Matching Candidate${candidates.length > 1 ? 's' : ''}</h3>
+                ${candidates.map((c, idx) => {
+                    const score = c.overall_score || Math.round((c.similarity || 0) * 100);
+                    const scoreClass = score >= 70 ? 'high' : score >= 40 ? 'medium' : 'low';
+                    const skills = Array.isArray(c.skills) ? c.skills : [];
+
+                    return `
+                        <div class="candidate-card">
+                            <div class="candidate-header">
+                                <span class="candidate-name">#${idx + 1} ${escapeHtml(c.full_name || 'Unknown')}</span>
+                                <span class="match-score ${scoreClass}">${score}% Match</span>
+                            </div>
+                            <div class="candidate-info">
+                                ${c.email ? `📧 ${escapeHtml(c.email)}` : ''}
+                                ${c.phone ? ` • 📱 ${escapeHtml(c.phone)}` : ''}
+                                ${c.location ? ` • 📍 ${escapeHtml(c.location)}` : ''}
+                            </div>
+                            ${c.skills_match !== undefined ? `
+                                <div class="candidate-scores">
+                                    <span class="score-item">Skills: <span>${c.skills_match || 0}%</span></span>
+                                    <span class="score-item">Experience: <span>${c.experience_match || 0}%</span></span>
+                                    <span class="score-item">Education: <span>${c.education_match || 0}%</span></span>
+                                </div>
+                            ` : ''}
+                            ${(c.strengths && c.strengths.length > 0) || (c.gaps && c.gaps.length > 0) || c.match_summary ? `
+                                <div class="candidate-analysis">
+                                    ${c.strengths && c.strengths.length > 0 ? `
+                                        <div class="analysis-section">
+                                            <div class="analysis-label">Strengths</div>
+                                            <div class="analysis-content strengths">✓ ${c.strengths.join(' • ')}</div>
+                                        </div>
+                                    ` : ''}
+                                    ${c.gaps && c.gaps.length > 0 ? `
+                                        <div class="analysis-section">
+                                            <div class="analysis-label">Gaps</div>
+                                            <div class="analysis-content gaps">⚠ ${c.gaps.join(' • ')}</div>
+                                        </div>
+                                    ` : ''}
+                                    ${c.match_summary ? `
+                                        <div class="analysis-section">
+                                            <div class="analysis-label">Summary</div>
+                                            <div class="analysis-content">${escapeHtml(c.match_summary)}</div>
+                                        </div>
+                                    ` : ''}
+                                </div>
+                            ` : ''}
+                            ${skills.length > 0 ? `
+                                <div class="jd-skills">
+                                    ${skills.slice(0, 6).map(s => `<span class="skill-tag">${escapeHtml(s)}</span>`).join('')}
+                                    ${skills.length > 6 ? `<span class="skill-tag">+${skills.length - 6} more</span>` : ''}
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('')}
+            `;
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

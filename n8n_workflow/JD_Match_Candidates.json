@@ -1,0 +1,369 @@
+{
+  "name": "JD Match Candidates",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "match-candidates",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "match-candidates"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract JD ID from request\nconst body = $json.body || $json;\nconst jdId = body.jd_id || body.id;\nconst matchCount = body.match_count || body.limit || 10;\n\nif (!jdId) {\n  throw new Error('No jd_id provided. Please provide a job description ID.');\n}\n\nreturn {\n  json: {\n    jdId: jdId,\n    matchCount: matchCount\n  }\n};"
+      },
+      "id": "extract-jd-id",
+      "name": "Extract JD ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://iraxwnmuooryqfcxtzay.supabase.co/rest/v1/rpc/get_jd_with_embedding",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ jd_id: $json.jdId }) }}",
+        "options": {}
+      },
+      "id": "fetch-jd",
+      "name": "Fetch JD from Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 0],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "0donz9V8gDzKbHWJ",
+          "name": "Supabase Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare the embedding for search\nconst jdData = Array.isArray($json) ? $json[0] : $json;\nconst requestData = $('Extract JD ID').item.json;\n\nif (!jdData || !jdData.embedding_text) {\n  throw new Error('Job description not found or has no embedding');\n}\n\n// embedding_text is already in PostgreSQL array format '[0.1,0.2,...]'\nconst embeddingStr = jdData.embedding_text;\n\nreturn {\n  json: {\n    jd: jdData,\n    embeddingStr: embeddingStr,\n    matchCount: requestData.matchCount\n  }\n};"
+      },
+      "id": "prepare-search",
+      "name": "Prepare Search",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://iraxwnmuooryqfcxtzay.supabase.co/rest/v1/rpc/match_resumes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query_embedding: $json.embeddingStr, match_count: $json.matchCount }) }}",
+        "options": {}
+      },
+      "id": "search-resumes",
+      "name": "Search Resumes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [880, 0],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "0donz9V8gDzKbHWJ",
+          "name": "Supabase Header Auth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare candidates for LLM scoring\nconst candidates = Array.isArray($json) ? $json : [];\nconst jd = $('Prepare Search').item.json.jd;\n\nif (candidates.length === 0) {\n  return {\n    json: {\n      jd: jd,\n      candidates: [],\n      scoringPrompt: null,\n      skipScoring: true\n    }\n  };\n}\n\n// Build scoring prompt with all candidates\nconst candidateDescriptions = candidates.map((c, idx) => {\n  const skills = Array.isArray(c.skills) ? c.skills.join(', ') : (c.skills || 'None listed');\n  const experience = Array.isArray(c.experience) ? \n    c.experience.map(e => `${e.title || 'Role'} at ${e.company || 'Company'}`).join('; ') :\n    'No experience listed';\n  const education = Array.isArray(c.education) ?\n    c.education.map(e => `${e.degree || ''} ${e.field || ''} from ${e.school || ''}`).join('; ') :\n    'No education listed';\n  \n  return `### Candidate ${idx + 1}: ${c.full_name || 'Unknown'}\n- Skills: ${skills}\n- Experience: ${experience}\n- Education: ${education}\n- Summary: ${c.summary || 'N/A'}\n- Location: ${c.location || 'N/A'}`;\n}).join('\\n\\n');\n\nconst requiredSkills = Array.isArray(jd.required_skills) ? jd.required_skills.join(', ') : '';\nconst preferredSkills = Array.isArray(jd.preferred_skills) ? jd.preferred_skills.join(', ') : '';\n\nconst scoringPrompt = `You are an expert recruiter evaluating candidates for a job position.\n\n## Job Details\n- Title: ${jd.job_title || 'Unknown'}\n- Company: ${jd.company || 'Not specified'}\n- Required Skills: ${requiredSkills || 'Not specified'}\n- Preferred Skills: ${preferredSkills || 'Not specified'}\n- Experience Required: ${jd.experience_years_min ? jd.experience_years_min + '+ years' : 'Not specified'}\n- Education: ${jd.education_level || 'Not specified'}\n- Summary: ${jd.summary || 'Not provided'}\n\n## Candidates\n${candidateDescriptions}\n\n## Task\nScore each candidate from 0-100 and provide analysis. Return ONLY valid JSON array:\n[\n  {\n    \"candidate_index\": 1,\n    \"overall_score\": number (0-100),\n    \"skills_match\": number (0-100),\n    \"experience_match\": number (0-100),\n    \"education_match\": number (0-100),\n    \"strengths\": [\"strength1\", \"strength2\"],\n    \"gaps\": [\"gap1\", \"gap2\"],\n    \"summary\": \"1 sentence match summary\"\n  }\n]`;\n\nreturn {\n  json: {\n    jd: jd,\n    candidates: candidates,\n    scoringPrompt: scoringPrompt,\n    skipScoring: false\n  }\n};"
+      },
+      "id": "prepare-scoring",
+      "name": "Prepare Scoring",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1100, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "skip-check",
+              "leftValue": "={{ $json.skipScoring }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-skip-scoring",
+      "name": "IF Skip Scoring",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1320, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openRouterApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  \"model\": \"mistralai/mistral-small-3.1-24b-instruct\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": $json.scoringPrompt\n    }\n  ],\n  \"response_format\": { \"type\": \"json_object\" }\n}) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "llm-score",
+      "name": "LLM Score Candidates",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1540, 100],
+      "credentials": {
+        "openRouterApi": {
+          "id": "sWRgcjGyHYS3ZUuR",
+          "name": "OpenRouter - resume processing"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse LLM scoring response and merge with candidate data\nlet response = $json.choices[0].message.content;\nconst prevData = $('Prepare Scoring').item.json;\n\n// Clean up response\nresponse = response.replace(/```json\\n?/g, '').replace(/```\\n?/g, '').trim();\n\nlet scores;\ntry {\n  const parsed = JSON.parse(response);\n  // Handle both array and object with array property\n  scores = Array.isArray(parsed) ? parsed : (parsed.candidates || parsed.scores || [parsed]);\n} catch (e) {\n  const jsonMatch = response.match(/\\[[\\s\\S]*\\]/);\n  if (jsonMatch) {\n    scores = JSON.parse(jsonMatch[0]);\n  } else {\n    throw new Error('Failed to parse scoring response: ' + e.message);\n  }\n}\n\n// Merge scores with candidate data\nconst rankedCandidates = prevData.candidates.map((candidate, idx) => {\n  const score = scores.find(s => s.candidate_index === idx + 1) || scores[idx] || {};\n  return {\n    id: candidate.id,\n    full_name: candidate.full_name,\n    email: candidate.email,\n    phone: candidate.phone,\n    location: candidate.location,\n    skills: candidate.skills,\n    summary: candidate.summary,\n    similarity: candidate.similarity,\n    overall_score: score.overall_score || 0,\n    skills_match: score.skills_match || 0,\n    experience_match: score.experience_match || 0,\n    education_match: score.education_match || 0,\n    strengths: score.strengths || [],\n    gaps: score.gaps || [],\n    match_summary: score.summary || ''\n  };\n});\n\n// Sort by overall score descending\nrankedCandidates.sort((a, b) => b.overall_score - a.overall_score);\n\nreturn {\n  json: {\n    jd: prevData.jd,\n    rankedCandidates: rankedCandidates\n  }\n};"
+      },
+      "id": "parse-scores",
+      "name": "Parse Scores",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1760, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "// No candidates found - return empty result\nconst jd = $json.jd;\n\nreturn {\n  json: {\n    jd: jd,\n    rankedCandidates: []\n  }\n};"
+      },
+      "id": "empty-result",
+      "name": "Empty Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1540, -100]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineAll",
+        "options": {}
+      },
+      "id": "merge-results",
+      "name": "Merge Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [1980, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format final response\nconst data = $json;\nconst jd = data.jd;\nconst candidates = data.rankedCandidates || [];\n\nconst count = candidates.length;\nlet message = '';\n\nif (count === 0) {\n  message = `No matching candidates found for \"${jd.job_title || 'this position'}\".`;\n} else if (count === 1) {\n  message = `Found 1 candidate for \"${jd.job_title || 'this position'}\":`;\n} else {\n  message = `Found ${count} candidates for \"${jd.job_title || 'this position'}\" ranked by match score:`;\n}\n\nreturn {\n  json: {\n    success: true,\n    message: message,\n    job: {\n      id: jd.id,\n      title: jd.job_title,\n      company: jd.company,\n      location: jd.location,\n      required_skills: jd.required_skills\n    },\n    candidates: candidates,\n    count: count\n  }\n};"
+      },
+      "id": "format-response",
+      "name": "Format Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2200, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "respond",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2420, 0]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract JD ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract JD ID": {
+      "main": [
+        [
+          {
+            "node": "Fetch JD from Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch JD from Supabase": {
+      "main": [
+        [
+          {
+            "node": "Prepare Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Search": {
+      "main": [
+        [
+          {
+            "node": "Search Resumes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Resumes": {
+      "main": [
+        [
+          {
+            "node": "Prepare Scoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Scoring": {
+      "main": [
+        [
+          {
+            "node": "IF Skip Scoring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF Skip Scoring": {
+      "main": [
+        [
+          {
+            "node": "Empty Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "LLM Score Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM Score Candidates": {
+      "main": [
+        [
+          {
+            "node": "Parse Scores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Scores": {
+      "main": [
+        [
+          {
+            "node": "Merge Results",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Empty Result": {
+      "main": [
+        [
+          {
+            "node": "Merge Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Results": {
+      "main": [
+        [
+          {
+            "node": "Format Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Response": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "versionId": "1"
+}

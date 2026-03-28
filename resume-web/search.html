@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Candidate Search</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            text-align: center;
+            padding: 20px 0;
+        }
+
+        h1 {
+            font-size: 2rem;
+            color: #fff;
+            margin-bottom: 8px;
+        }
+
+        .subtitle {
+            color: #888;
+            font-size: 1rem;
+        }
+
+        .nav-links {
+            margin-top: 10px;
+        }
+
+        .nav-links a {
+            color: #4a9eff;
+            text-decoration: none;
+            font-size: 0.9rem;
+        }
+
+        .nav-links a:hover {
+            text-decoration: underline;
+        }
+
+        .mode-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        .mode-label {
+            font-size: 0.9rem;
+            color: #888;
+        }
+
+        .mode-label.active {
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 26px;
+            background: #ffc107;
+            border-radius: 13px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .toggle-switch.live {
+            background: #28a745;
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 20px;
+            height: 20px;
+            background: #fff;
+            border-radius: 50%;
+            transition: transform 0.3s;
+        }
+
+        .toggle-switch.live::after {
+            transform: translateX(24px);
+        }
+
+        .mode-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-left: 10px;
+        }
+
+        .mode-badge.test {
+            background: rgba(255, 193, 7, 0.2);
+            color: #ffc107;
+        }
+
+        .mode-badge.live {
+            background: rgba(40, 167, 69, 0.2);
+            color: #28a745;
+        }
+
+        .chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 16px;
+            overflow: hidden;
+            margin-top: 20px;
+        }
+
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .message {
+            margin-bottom: 20px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.user {
+            text-align: right;
+        }
+
+        .message-content {
+            display: inline-block;
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 16px;
+            text-align: left;
+        }
+
+        .message.user .message-content {
+            background: linear-gradient(135deg, #4a9eff 0%, #3a7bd5 100%);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.assistant .message-content {
+            background: rgba(255, 255, 255, 0.1);
+            color: #e0e0e0;
+            border-bottom-left-radius: 4px;
+        }
+
+        .message.system .message-content {
+            background: rgba(255, 193, 7, 0.1);
+            color: #ffc107;
+            font-size: 0.9rem;
+            text-align: center;
+            max-width: 100%;
+        }
+
+        .candidate-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 15px;
+            margin-top: 12px;
+        }
+
+        .candidate-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .candidate-name {
+            font-weight: 600;
+            color: #fff;
+            font-size: 1.1rem;
+        }
+
+        .match-score {
+            background: rgba(40, 167, 69, 0.2);
+            color: #28a745;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .candidate-info {
+            font-size: 0.9rem;
+            color: #aaa;
+            margin-bottom: 8px;
+        }
+
+        .candidate-skills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 10px;
+        }
+
+        .skill-tag {
+            background: rgba(74, 158, 255, 0.15);
+            color: #4a9eff;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+        }
+
+        .input-area {
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.2);
+            display: flex;
+            gap: 12px;
+        }
+
+        .input-area input {
+            flex: 1;
+            padding: 14px 18px;
+            border: 1px solid #333;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            color: #fff;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .input-area input:focus {
+            border-color: #4a9eff;
+        }
+
+        .input-area input::placeholder {
+            color: #666;
+        }
+
+        .send-btn {
+            padding: 14px 24px;
+            background: linear-gradient(135deg, #4a9eff 0%, #3a7bd5 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .send-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(74, 158, 255, 0.3);
+        }
+
+        .send-btn:disabled {
+            background: #444;
+            cursor: not-allowed;
+        }
+
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            padding: 12px 16px;
+        }
+
+        .typing-indicator span {
+            width: 8px;
+            height: 8px;
+            background: #888;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+        .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        .example-queries {
+            padding: 15px 20px;
+            background: rgba(0, 0, 0, 0.1);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .example-queries-title {
+            font-size: 0.8rem;
+            color: #666;
+            margin-bottom: 10px;
+        }
+
+        .example-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #aaa;
+            padding: 8px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            margin-right: 8px;
+            margin-bottom: 8px;
+            transition: all 0.2s;
+        }
+
+        .example-btn:hover {
+            background: rgba(74, 158, 255, 0.1);
+            border-color: #4a9eff;
+            color: #4a9eff;
+        }
+    </style>
+</head>
+<body>
+    <!-- Password Protection Modal -->
+    <div id="passwordModal" style="display: flex; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.95); z-index: 1000; align-items: center; justify-content: center;">
+        <div style="background: rgba(255,255,255,0.05); padding: 40px; border-radius: 16px; text-align: center; max-width: 400px;">
+            <h2 style="color: #fff; margin-bottom: 20px;">Access Required</h2>
+            <input type="password" id="accessPassword" placeholder="Enter password"
+                   style="width: 100%; padding: 14px; border: 1px solid #333; border-radius: 8px; background: rgba(255,255,255,0.05); color: #fff; font-size: 1rem; margin-bottom: 15px;"
+                   onkeypress="if(event.key==='Enter')checkPassword()">
+            <button onclick="checkPassword()"
+                    style="width: 100%; padding: 14px; background: linear-gradient(135deg, #4a9eff 0%, #3a7bd5 100%); color: white; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;">
+                Enter
+            </button>
+            <p id="passwordError" style="color: #ff6b6b; margin-top: 15px; display: none;">Incorrect password</p>
+        </div>
+    </div>
+    <script>
+        const APP_PASSWORD_HASH = '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918';
+        async function hashPassword(password) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(password);
+            const hash = await crypto.subtle.digest('SHA-256', data);
+            return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        async function checkPassword() {
+            const password = document.getElementById('accessPassword').value;
+            const hash = await hashPassword(password);
+            if (hash === APP_PASSWORD_HASH) {
+                document.getElementById('passwordModal').style.display = 'none';
+                sessionStorage.setItem('jd_authenticated', 'true');
+            } else {
+                document.getElementById('passwordError').style.display = 'block';
+            }
+        }
+        if (sessionStorage.getItem('jd_authenticated') === 'true') {
+            document.getElementById('passwordModal').style.display = 'none';
+        }
+    </script>
+
+    <div class="container">
+        <header>
+            <h1>🔍 Candidate Search <span class="mode-badge test" id="modeBadge">Test</span></h1>
+            <p class="subtitle">Search resumes using natural language</p>
+            <div class="nav-links">
+                <a href="index.html">📄 Upload Resume</a>
+                <a href="jd.html">📋 Job Matching</a>
+            </div>
+            <div class="mode-toggle">
+                <span class="mode-label active" id="testLabel">Test Mode</span>
+                <div class="toggle-switch" id="modeToggle"></div>
+                <span class="mode-label" id="liveLabel">Live Mode</span>
+            </div>
+        </header>
+
+        <div class="chat-container">
+            <div class="messages" id="messages">
+                <div class="message system">
+                    <div class="message-content">
+                        👋 Ask me to find candidates! Try: "Find Python developers" or "Who has AWS experience?"
+                    </div>
+                </div>
+            </div>
+
+            <div class="example-queries">
+                <div class="example-queries-title">Example queries:</div>
+                <button class="example-btn" onclick="useExample(this)">Find Python developers</button>
+                <button class="example-btn" onclick="useExample(this)">Who has cloud experience?</button>
+                <button class="example-btn" onclick="useExample(this)">Candidates in Hong Kong</button>
+                <button class="example-btn" onclick="useExample(this)">Show all candidates</button>
+            </div>
+
+            <div class="input-area">
+                <input type="text" id="queryInput" placeholder="Ask about candidates..." onkeypress="handleKeyPress(event)">
+                <button class="send-btn" id="sendBtn" onclick="sendQuery()">Search</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const WEBHOOK_BASE = 'https://c21net.app.n8n.cloud';
+        const WEBHOOK_TEST = `${WEBHOOK_BASE}/webhook-test/search-candidates`;
+        const WEBHOOK_LIVE = `${WEBHOOK_BASE}/webhook/search-candidates`;
+
+        // Mode management
+        let isLiveMode = localStorage.getItem('candidateSearchMode') === 'live';
+
+        const modeToggle = document.getElementById('modeToggle');
+        const modeBadge = document.getElementById('modeBadge');
+        const testLabel = document.getElementById('testLabel');
+        const liveLabel = document.getElementById('liveLabel');
+        const messagesContainer = document.getElementById('messages');
+        const queryInput = document.getElementById('queryInput');
+        const sendBtn = document.getElementById('sendBtn');
+
+        function updateModeUI() {
+            if (isLiveMode) {
+                modeToggle.classList.add('live');
+                modeBadge.textContent = 'Live';
+                modeBadge.className = 'mode-badge live';
+                testLabel.classList.remove('active');
+                liveLabel.classList.add('active');
+            } else {
+                modeToggle.classList.remove('live');
+                modeBadge.textContent = 'Test';
+                modeBadge.className = 'mode-badge test';
+                testLabel.classList.add('active');
+                liveLabel.classList.remove('active');
+            }
+        }
+
+        function getWebhookUrl() {
+            return isLiveMode ? WEBHOOK_LIVE : WEBHOOK_TEST;
+        }
+
+        modeToggle.addEventListener('click', () => {
+            isLiveMode = !isLiveMode;
+            localStorage.setItem('candidateSearchMode', isLiveMode ? 'live' : 'test');
+            updateModeUI();
+        });
+
+        updateModeUI();
+
+        function useExample(btn) {
+            queryInput.value = btn.textContent;
+            queryInput.focus();
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendQuery();
+            }
+        }
+
+        function addMessage(content, type) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            messageDiv.innerHTML = `<div class="message-content">${content}</div>`;
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            return messageDiv;
+        }
+
+        function addTypingIndicator() {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message assistant';
+            messageDiv.id = 'typing-indicator';
+            messageDiv.innerHTML = `
+                <div class="message-content">
+                    <div class="typing-indicator">
+                        <span></span><span></span><span></span>
+                    </div>
+                </div>
+            `;
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            const indicator = document.getElementById('typing-indicator');
+            if (indicator) indicator.remove();
+        }
+
+        function formatCandidates(candidates) {
+            if (!candidates || candidates.length === 0) {
+                return '<p>No matching candidates found. Try a different search.</p>';
+            }
+
+            let html = `<p>Found ${candidates.length} matching candidate${candidates.length > 1 ? 's' : ''}:</p>`;
+
+            candidates.forEach((c, i) => {
+                const score = c.similarity ? Math.round(c.similarity * 100) : null;
+                const skills = c.skills || [];
+                const displaySkills = Array.isArray(skills) ? skills.slice(0, 5) : [];
+
+                html += `
+                    <div class="candidate-card">
+                        <div class="candidate-header">
+                            <span class="candidate-name">${escapeHtml(c.full_name || 'Unknown')}</span>
+                            ${score ? `<span class="match-score">${score}% match</span>` : ''}
+                        </div>
+                        <div class="candidate-info">
+                            ${c.email ? `📧 ${escapeHtml(c.email)}` : ''}
+                            ${c.phone ? ` • 📱 ${escapeHtml(c.phone)}` : ''}
+                            ${c.location ? ` • 📍 ${escapeHtml(c.location)}` : ''}
+                        </div>
+                        ${displaySkills.length > 0 ? `
+                            <div class="candidate-skills">
+                                ${displaySkills.map(s => `<span class="skill-tag">${escapeHtml(s)}</span>`).join('')}
+                                ${skills.length > 5 ? `<span class="skill-tag">+${skills.length - 5} more</span>` : ''}
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            });
+
+            return html;
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function sendQuery() {
+            const query = queryInput.value.trim();
+            if (!query) return;
+
+            // Add user message
+            addMessage(escapeHtml(query), 'user');
+            queryInput.value = '';
+            sendBtn.disabled = true;
+
+            // Add typing indicator
+            addTypingIndicator();
+
+            try {
+                const response = await fetch(getWebhookUrl(), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ query: query })
+                });
+
+                removeTypingIndicator();
+
+                if (!response.ok) {
+                    throw new Error(`Server error: ${response.status}`);
+                }
+
+                const result = await response.json();
+
+                // Format and display response
+                let content = '';
+                if (result.message) {
+                    content += `<p>${escapeHtml(result.message)}</p>`;
+                }
+                if (result.candidates) {
+                    content += formatCandidates(result.candidates);
+                }
+                if (!content) {
+                    content = '<p>Search completed.</p>';
+                }
+
+                addMessage(content, 'assistant');
+
+            } catch (error) {
+                removeTypingIndicator();
+                console.error('Error:', error);
+                addMessage(`❌ Error: ${error.message}. Please try again.`, 'assistant');
+            } finally {
+                sendBtn.disabled = false;
+                queryInput.focus();
+            }
+        }
+    </script>
+</body>
+</html>

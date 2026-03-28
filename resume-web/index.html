@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Processor</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            color: #fff;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #888;
+            font-size: 1.1rem;
+        }
+
+        .nav-links {
+            margin-top: 15px;
+        }
+
+        .nav-links a {
+            color: #4a9eff;
+            text-decoration: none;
+            font-size: 0.95rem;
+            padding: 8px 16px;
+            border: 1px solid #4a9eff;
+            border-radius: 20px;
+            transition: all 0.3s;
+        }
+
+        .nav-links a:hover {
+            background: rgba(74, 158, 255, 0.1);
+        }
+
+        .upload-area {
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px dashed #444;
+            border-radius: 16px;
+            padding: 60px 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 30px;
+        }
+
+        .upload-area:hover, .upload-area.dragover {
+            border-color: #4a9eff;
+            background: rgba(74, 158, 255, 0.1);
+        }
+
+        .upload-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+        }
+
+        .upload-text {
+            font-size: 1.2rem;
+            color: #aaa;
+            margin-bottom: 10px;
+        }
+
+        .upload-hint {
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .file-info {
+            background: rgba(74, 158, 255, 0.1);
+            border: 1px solid #4a9eff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .file-info.show {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .file-icon {
+            font-size: 40px;
+        }
+
+        .file-details {
+            flex: 1;
+        }
+
+        .file-name {
+            font-weight: 600;
+            color: #fff;
+            margin-bottom: 4px;
+        }
+
+        .file-size {
+            font-size: 0.85rem;
+            color: #888;
+        }
+
+        .remove-file {
+            background: none;
+            border: none;
+            color: #ff6b6b;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 5px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #4a9eff 0%, #3a7bd5 100%);
+            color: white;
+            border: none;
+            padding: 16px 40px;
+            font-size: 1.1rem;
+            border-radius: 12px;
+            cursor: pointer;
+            width: 100%;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(74, 158, 255, 0.3);
+        }
+
+        .btn:disabled {
+            background: #444;
+            cursor: not-allowed;
+        }
+
+        .status {
+            margin-top: 30px;
+            padding: 20px;
+            border-radius: 12px;
+            display: none;
+        }
+
+        .status.show {
+            display: block;
+        }
+
+        .status.processing {
+            background: rgba(255, 193, 7, 0.1);
+            border: 1px solid #ffc107;
+        }
+
+        .status.success {
+            background: rgba(40, 167, 69, 0.1);
+            border: 1px solid #28a745;
+        }
+
+        .status.error {
+            background: rgba(220, 53, 69, 0.1);
+            border: 1px solid #dc3545;
+        }
+
+        .status-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .status-icon {
+            font-size: 24px;
+        }
+
+        .status-title {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 24px;
+            height: 24px;
+            border: 3px solid rgba(255, 193, 7, 0.3);
+            border-radius: 50%;
+            border-top-color: #ffc107;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .result-data {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 0.85rem;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .result-field {
+            margin-bottom: 12px;
+        }
+
+        .result-label {
+            color: #4a9eff;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .result-value {
+            color: #e0e0e0;
+        }
+
+        .result-value.list {
+            padding-left: 20px;
+        }
+
+        .result-value.list li {
+            margin-bottom: 4px;
+        }
+
+        .error-message {
+            color: #ff6b6b;
+        }
+
+        .mode-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        .mode-label {
+            font-size: 0.9rem;
+            color: #888;
+        }
+
+        .mode-label.active {
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 26px;
+            background: #ffc107;
+            border-radius: 13px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .toggle-switch.live {
+            background: #28a745;
+        }
+
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 20px;
+            height: 20px;
+            background: #fff;
+            border-radius: 50%;
+            transition: transform 0.3s;
+        }
+
+        .toggle-switch.live::after {
+            transform: translateX(24px);
+        }
+
+        .mode-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-left: 10px;
+        }
+
+        .mode-badge.test {
+            background: rgba(255, 193, 7, 0.2);
+            color: #ffc107;
+        }
+
+        .mode-badge.live {
+            background: rgba(40, 167, 69, 0.2);
+            color: #28a745;
+        }
+    </style>
+</head>
+<body>
+    <!-- Password Protection Modal -->
+    <div id="passwordModal" style="display: flex; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.95); z-index: 1000; align-items: center; justify-content: center;">
+        <div style="background: rgba(255,255,255,0.05); padding: 40px; border-radius: 16px; text-align: center; max-width: 400px;">
+            <h2 style="color: #fff; margin-bottom: 20px;">Access Required</h2>
+            <input type="password" id="accessPassword" placeholder="Enter password"
+                   style="width: 100%; padding: 14px; border: 1px solid #333; border-radius: 8px; background: rgba(255,255,255,0.05); color: #fff; font-size: 1rem; margin-bottom: 15px;"
+                   onkeypress="if(event.key==='Enter')checkPassword()">
+            <button onclick="checkPassword()"
+                    style="width: 100%; padding: 14px; background: linear-gradient(135deg, #4a9eff 0%, #3a7bd5 100%); color: white; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer;">
+                Enter
+            </button>
+            <p id="passwordError" style="color: #ff6b6b; margin-top: 15px; display: none;">Incorrect password</p>
+        </div>
+    </div>
+    <script>
+        const APP_PASSWORD_HASH = '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918';
+        async function hashPassword(password) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(password);
+            const hash = await crypto.subtle.digest('SHA-256', data);
+            return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        async function checkPassword() {
+            const password = document.getElementById('accessPassword').value;
+            const hash = await hashPassword(password);
+            if (hash === APP_PASSWORD_HASH) {
+                document.getElementById('passwordModal').style.display = 'none';
+                sessionStorage.setItem('jd_authenticated', 'true');
+            } else {
+                document.getElementById('passwordError').style.display = 'block';
+            }
+        }
+        if (sessionStorage.getItem('jd_authenticated') === 'true') {
+            document.getElementById('passwordModal').style.display = 'none';
+        }
+    </script>
+
+    <div class="container">
+        <header>
+            <h1>📄 Resume Processor <span class="mode-badge test" id="modeBadge">Test</span></h1>
+            <p class="subtitle">Upload a resume PDF to extract and store candidate information</p>
+            <div class="nav-links">
+                <a href="search.html">🔍 Search Candidates</a>
+                <a href="jd.html">📋 Job Matching</a>
+            </div>
+            <div class="mode-toggle">
+                <span class="mode-label active" id="testLabel">Test Mode</span>
+                <div class="toggle-switch" id="modeToggle"></div>
+                <span class="mode-label" id="liveLabel">Live Mode</span>
+            </div>
+        </header>
+
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">📁</div>
+            <div class="upload-text">Drop your resume here or click to browse</div>
+            <div class="upload-hint">Supports PDF files up to 10MB</div>
+        </div>
+
+        <input type="file" id="fileInput" accept=".pdf,application/pdf">
+
+        <div class="file-info" id="fileInfo">
+            <div class="file-icon">📄</div>
+            <div class="file-details">
+                <div class="file-name" id="fileName"></div>
+                <div class="file-size" id="fileSize"></div>
+            </div>
+            <button class="remove-file" id="removeFile">×</button>
+        </div>
+
+        <button class="btn" id="uploadBtn" disabled>Process Resume</button>
+
+        <div class="status" id="status">
+            <div class="status-header">
+                <span class="status-icon" id="statusIcon"></span>
+                <span class="status-title" id="statusTitle"></span>
+            </div>
+            <div class="status-content" id="statusContent"></div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const WEBHOOK_BASE = 'https://c21net.app.n8n.cloud';
+        const WEBHOOK_TEST = `${WEBHOOK_BASE}/webhook-test/upload-resume`;
+        const WEBHOOK_LIVE = `${WEBHOOK_BASE}/webhook/upload-resume`;
+
+        // Mode management
+        let isLiveMode = localStorage.getItem('resumeProcessorMode') === 'live';
+
+        const modeToggle = document.getElementById('modeToggle');
+        const modeBadge = document.getElementById('modeBadge');
+        const testLabel = document.getElementById('testLabel');
+        const liveLabel = document.getElementById('liveLabel');
+
+        function updateModeUI() {
+            if (isLiveMode) {
+                modeToggle.classList.add('live');
+                modeBadge.textContent = 'Live';
+                modeBadge.className = 'mode-badge live';
+                testLabel.classList.remove('active');
+                liveLabel.classList.add('active');
+            } else {
+                modeToggle.classList.remove('live');
+                modeBadge.textContent = 'Test';
+                modeBadge.className = 'mode-badge test';
+                testLabel.classList.add('active');
+                liveLabel.classList.remove('active');
+            }
+        }
+
+        function getWebhookUrl() {
+            return isLiveMode ? WEBHOOK_LIVE : WEBHOOK_TEST;
+        }
+
+        modeToggle.addEventListener('click', () => {
+            isLiveMode = !isLiveMode;
+            localStorage.setItem('resumeProcessorMode', isLiveMode ? 'live' : 'test');
+            updateModeUI();
+        });
+
+        // Initialize mode UI
+        updateModeUI();
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const fileSize = document.getElementById('fileSize');
+        const removeFile = document.getElementById('removeFile');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const status = document.getElementById('status');
+        const statusIcon = document.getElementById('statusIcon');
+        const statusTitle = document.getElementById('statusTitle');
+        const statusContent = document.getElementById('statusContent');
+
+        let selectedFile = null;
+
+        // Drag and drop handlers
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        removeFile.addEventListener('click', () => {
+            selectedFile = null;
+            fileInput.value = '';
+            fileInfo.classList.remove('show');
+            uploadBtn.disabled = true;
+        });
+
+        function handleFile(file) {
+            if (file.type !== 'application/pdf') {
+                showStatus('error', '❌', 'Invalid File', 'Please upload a PDF file.');
+                return;
+            }
+
+            if (file.size > 10 * 1024 * 1024) {
+                showStatus('error', '❌', 'File Too Large', 'Maximum file size is 10MB.');
+                return;
+            }
+
+            selectedFile = file;
+            fileName.textContent = file.name;
+            fileSize.textContent = formatFileSize(file.size);
+            fileInfo.classList.add('show');
+            uploadBtn.disabled = false;
+            status.classList.remove('show');
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        uploadBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            uploadBtn.disabled = true;
+            showStatus('processing', '', 'Processing Resume...',
+                '<div class="spinner"></div> Extracting information with AI. This may take 30-60 seconds.');
+
+            try {
+                const formData = new FormData();
+                formData.append('data', selectedFile);
+
+                const response = await fetch(getWebhookUrl(), {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Server error: ${response.status}`);
+                }
+
+                const result = await response.json();
+
+                // Display the extracted data
+                const html = formatResult(result);
+                showStatus('success', '✅', 'Resume Processed Successfully', html);
+
+            } catch (error) {
+                console.error('Error:', error);
+                showStatus('error', '❌', 'Processing Failed',
+                    `<p class="error-message">${error.message}</p>
+                     <p style="margin-top: 10px; color: #888;">Please try again or contact support if the issue persists.</p>`);
+            } finally {
+                uploadBtn.disabled = false;
+            }
+        });
+
+        function showStatus(type, icon, title, content) {
+            status.className = 'status show ' + type;
+            statusIcon.innerHTML = icon;
+            statusTitle.textContent = title;
+            statusContent.innerHTML = content;
+        }
+
+        function formatResult(data) {
+            // Handle array response from Supabase
+            const resume = Array.isArray(data) ? data[0] : data;
+
+            if (!resume) {
+                return '<p>Resume stored successfully.</p>';
+            }
+
+            let html = '<div class="result-data">';
+
+            if (resume.full_name) {
+                html += `<div class="result-field">
+                    <div class="result-label">Name</div>
+                    <div class="result-value">${escapeHtml(resume.full_name)}</div>
+                </div>`;
+            }
+
+            if (resume.email) {
+                html += `<div class="result-field">
+                    <div class="result-label">Email</div>
+                    <div class="result-value">${escapeHtml(resume.email)}</div>
+                </div>`;
+            }
+
+            if (resume.phone) {
+                html += `<div class="result-field">
+                    <div class="result-label">Phone</div>
+                    <div class="result-value">${escapeHtml(resume.phone)}</div>
+                </div>`;
+            }
+
+            if (resume.location) {
+                html += `<div class="result-field">
+                    <div class="result-label">Location</div>
+                    <div class="result-value">${escapeHtml(resume.location)}</div>
+                </div>`;
+            }
+
+            if (resume.skills && resume.skills.length > 0) {
+                const skills = typeof resume.skills === 'string' ? JSON.parse(resume.skills) : resume.skills;
+                html += `<div class="result-field">
+                    <div class="result-label">Skills</div>
+                    <div class="result-value">${skills.map(s => escapeHtml(s)).join(', ')}</div>
+                </div>`;
+            }
+
+            if (resume.experience && resume.experience.length > 0) {
+                const exp = typeof resume.experience === 'string' ? JSON.parse(resume.experience) : resume.experience;
+                html += `<div class="result-field">
+                    <div class="result-label">Experience</div>
+                    <ul class="result-value list">`;
+                exp.forEach(e => {
+                    html += `<li>${escapeHtml(e.title || '')} at ${escapeHtml(e.company || '')} (${escapeHtml(e.start_date || '')} - ${escapeHtml(e.end_date || 'Present')})</li>`;
+                });
+                html += `</ul></div>`;
+            }
+
+            if (resume.education && resume.education.length > 0) {
+                const edu = typeof resume.education === 'string' ? JSON.parse(resume.education) : resume.education;
+                html += `<div class="result-field">
+                    <div class="result-label">Education</div>
+                    <ul class="result-value list">`;
+                edu.forEach(e => {
+                    html += `<li>${escapeHtml(e.degree || '')} in ${escapeHtml(e.field || '')} from ${escapeHtml(e.school || '')} (${escapeHtml(e.graduation_year || '')})</li>`;
+                });
+                html += `</ul></div>`;
+            }
+
+            if (resume.summary) {
+                html += `<div class="result-field">
+                    <div class="result-label">Summary</div>
+                    <div class="result-value">${escapeHtml(resume.summary)}</div>
+                </div>`;
+            }
+
+            html += '</div>';
+            return html;
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
